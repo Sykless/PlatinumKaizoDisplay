@@ -5,9 +5,10 @@ import ttkbootstrap as ttk
 from ctypes import wintypes
 
 import file
-from file import VERSION_FILE
+from file import VERSION_FILE, INPUT_FILE
 from page import InterfacePage
 from logs import LogCapture, LogsPage
+from installation import InstallationPage
 
 WINDOW_WIDTH = 1200
 WINDOW_HEIGHT = 850
@@ -183,6 +184,8 @@ class MainInterface:
         for pageName, config in pageConfigs.items():
             if pageName == "Logs":
                 page = LogsPage(self.pageContainer, self.logCapture)
+            elif pageName == "Installation":
+                page = InstallationPage(self.pageContainer, self.statusFrame)
             else:
                 page = InterfacePage(parent = self.pageContainer, name = pageName,
                     sections = config.get("sections"),
@@ -202,6 +205,10 @@ class MainInterface:
 
         # Display first page
         firstPage = next(iter(self.pages), None)
+
+        # First launch, display Installation tab instead
+        if not INPUT_FILE.exists() and "Installation" in self.pages:
+            firstPage = "Installation"
 
         if firstPage:
             self.showPage(firstPage)

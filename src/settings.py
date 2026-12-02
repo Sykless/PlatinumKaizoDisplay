@@ -54,7 +54,8 @@ DEFAULT_SETTINGS = {
     PARTY: {
         "checkboxes": {SHOW_HELD_ITEMS: True, SHOW_STATUS: True, SHOW_HP: True}
     },
-    "Logs": {}
+    "Installation": {},
+    "Logs": {},
 }
 
 

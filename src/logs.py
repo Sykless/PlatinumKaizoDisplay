@@ -4,6 +4,8 @@ import sys
 import tkinter as tk
 import ttkbootstrap as ttk
 
+from page import BoxPage
+
 SECTION_COLOR = "#2B2F36"
 HOVER_COLOR = "#383E48"
 TEXT_COLOR = "#FFFFFF"
@@ -101,18 +103,17 @@ class LogCapture:
 # ======================================================
 # LOGS PAGE
 # ======================================================
-class LogsPage:
+class LogsPage(BoxPage):
     def __init__(self, parent, logCapture):
         self.logCapture = logCapture
-        self.sections = {}
 
         # A single box taking all the space under the navbar
-        self.frame = tk.Frame(parent, bg = SECTION_COLOR)
-        self.frame.grid_rowconfigure(0, weight = 1)
-        self.frame.grid_columnconfigure(0, weight = 1)
+        super().__init__(parent)
+        self.content.grid_rowconfigure(0, weight = 1)
+        self.content.grid_columnconfigure(0, weight = 1)
 
         # Small requested size, the grid stretches it to the available space
-        self.console = tk.Text(self.frame, width = 1, height = 1, wrap = "word", font = LOG_FONT,
+        self.console = tk.Text(self.content, width = 1, height = 1, wrap = "word", font = LOG_FONT,
             bg = SECTION_COLOR, fg = TEXT_COLOR, selectbackground = HOVER_COLOR,
             inactiveselectbackground = HOVER_COLOR, borderwidth = 0, highlightthickness = 0,
             padx = 18, pady = 15, state = "disabled")
@@ -128,7 +129,7 @@ class LogsPage:
             lightcolor = [("active", ACCENT_COLOR), ("pressed", ACCENT_HOVER)],
             darkcolor = [("active", ACCENT_COLOR), ("pressed", ACCENT_HOVER)])
 
-        self.scrollbar = ttk.Scrollbar(self.frame, orient = "vertical",
+        self.scrollbar = ttk.Scrollbar(self.content, orient = "vertical",
             command = self.console.yview, style = "Dark.Vertical.TScrollbar")
 
         # The column keeps its width so the text doesn't move when the scrollbar appears

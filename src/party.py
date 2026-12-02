@@ -1,7 +1,7 @@
 from PIL import Image, ImageDraw
 
 import file
-from file import BACKGROUNDPRITE_FOLDER, MISCSPRITE_FOLDER
+from file import BACKGROUNDPRITE_FOLDER, MISCSPRITE_FOLDER, OUTPUT_FOLDER
 from parse import PokemonData
 from settings import SETTINGS, PARTY, BOX, DEAD
 
@@ -32,9 +32,11 @@ RED = "#FF3802"
 # Create images from Pokémon sprites
 def generatePlayerPartyImage(label, pokemonList: list[PokemonData | None], columnNumber, rowNumber, customSize = None):
 
-    # Don't update anything if corrupted data has been received
+    # if corrupted data has been received, use old data located in image seed
     if (any(pokemon and not pokemon.isValid() for pokemon in pokemonList)):
-        return
+        savedImageSeed = file.readImageSeed(label)
+        if savedImageSeed: pokemonList = [
+            (PokemonData(**pokemon) if pokemon else None) for pokemon in savedImageSeed]
 
     # Remove None Pokemon for custom sizes (basically don't display gaps)
     if (customSize):
@@ -106,9 +108,8 @@ def generatePlayerPartyImage(label, pokemonList: list[PokemonData | None], colum
             healthBarImage = drawHealthBar(pokemonData)
             outputImage.paste(healthBarImage, (x + HEALTHBAR_X_POSITION, y + HEALTHBAR_Y_POSITION), healthBarImage)
 
-
     # Save final image in output folder
-    file.safeWriteFile(outputImage, label)
+    file.safeWriteFile(outputImage, label, seed = pokemonList)
 
 
 # Draw Pokemon health bar depending on health ratio

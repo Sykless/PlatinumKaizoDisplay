@@ -2,9 +2,9 @@ import os
 import copy
 from PIL import Image, ImageEnhance
 
-import conf
 from parse import PokemonData
 from settings import SETTINGS
+from file import POKEMONSPRITE_FOLDER, ITEMSPRITE_FOLDER, TRAINERSPRITE_FOLDER, BACKGROUNDPRITE_FOLDER
 
 TRAINERS_START = 0xD076
 TRAINER_END = 0xE1E0
@@ -12,13 +12,6 @@ TRAINER_END = 0xE1E0
 TURTWIG = 387
 CHIMCHAR = 390
 PIPLUP = 393
-
-SPRITE_FOLDER = "sprites"
-POKEMONSPRITE_FOLDER = SPRITE_FOLDER + "/pokemon"
-ITEMSPRITE_FOLDER = SPRITE_FOLDER + "/items"
-TRAINERSPRITE_FOLDER = SPRITE_FOLDER + "/trainers"
-BACKGROUNDPRITE_FOLDER = SPRITE_FOLDER + "/background"
-MISCSPRITE_FOLDER = SPRITE_FOLDER + "/misc"
 
 BACKGROUND_WIDTH = 656
 BACKGROUND_HEIGHT = 256
@@ -102,7 +95,7 @@ trainerList: list[TrainerData] = []
 
 # Retrieve editable trainer list taking rival potential team into account
 def refreshTrainerList(pickedStarter, defeatedTrainers):
-	pickedStarter = pickedStarter if pickedStarter in [TURTWIG, CHIMCHAR, TURTWIG] else TURTWIG
+	pickedStarter = pickedStarter if pickedStarter in [TURTWIG, CHIMCHAR, PIPLUP] else TURTWIG
 
 	# Reset trainer list
 	global trainerList
@@ -285,10 +278,10 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 
 	# Custom trainer background is enabled
 	if (SETTINGS.isTrainerBackgroundDisplayed()):
-		backgroundImagePath = os.path.join(BACKGROUNDPRITE_FOLDER, f"{trainer.zone}.png")
+		backgroundImagePath = BACKGROUNDPRITE_FOLDER / f"{trainer.zone}.png"
 
 		# Cannot find background : set background transparent
-		if not os.path.exists(backgroundImagePath):
+		if not backgroundImagePath.exists():
 			outputImage = Image.new("RGBA", (TRAINER_CARD_WIDTH, TRAINER_CARD_HEIGHT), (0,0,0,0))
 
 		else:
@@ -305,8 +298,8 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 		outputImage = Image.new("RGBA", (TRAINER_CARD_WIDTH, TRAINER_CARD_HEIGHT), (0,0,0,0))
 
 	# Make sure trainer sprite exists, else don't paste it
-	trainerPath = os.path.join(TRAINERSPRITE_FOLDER, f"{trainer.spriteName}.png")
-	if os.path.exists(trainerPath):
+	trainerPath = TRAINERSPRITE_FOLDER / f"{trainer.spriteName}.png"
+	if trainerPath.exists():
 
 		# Paste the trainer sprite
 		trainerSprite = Image.open(trainerPath).convert("RGBA").resize((TRAINER_SIZE, TRAINER_SIZE), Image.NEAREST)
@@ -314,9 +307,9 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 
 		# Double battle : display both trainer sprites in smaller size
 		if (trainer.doublePartner):
-			doubleSpritePath = os.path.join(TRAINERSPRITE_FOLDER, f"{trainer.doublePartner.spriteName}.png")
+			doubleSpritePath = TRAINERSPRITE_FOLDER / f"{trainer.doublePartner.spriteName}.png"
 			
-			if os.path.exists(doubleSpritePath):
+			if doubleSpritePath.exists():
 				doubleSprite = Image.open(doubleSpritePath).convert("RGBA").resize((TRAINER_SIZE, TRAINER_SIZE), Image.NEAREST)
 				outputImage.paste(doubleSprite, (2 * TRAINER_SPRITE_SIZE, 2 * TRAINER_SPRITE_SIZE), doubleSprite)
 
@@ -344,18 +337,18 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 
 		# Retrieve Pokémon sprite from pokedexId and display it
 		if (pokedexId):
-			pokemonSpritePath = os.path.join(POKEMONSPRITE_FOLDER, f"{pokedexId}.png")
-			if not os.path.exists(pokemonSpritePath):
-				pokemonSpritePath = os.path.join(POKEMONSPRITE_FOLDER, "0.png")
+			pokemonSpritePath = POKEMONSPRITE_FOLDER / f"{pokedexId}.png"
+			if not pokemonSpritePath.exists():
+				pokemonSpritePath = POKEMONSPRITE_FOLDER / "0.png"
 
 			pokemonSprites[i] = Image.open(pokemonSpritePath).convert("RGBA").resize((TRAINER_POKEMON_SPRITE_WIDTH, TRAINER_POKEMON_SPRITE_HEIGHT), Image.NEAREST)
 			pokemonSprites[i] = ImageEnhance.Brightness(pokemonSprites[i]).enhance(0.3 if pokemonKo else 1)
 
 		# Retrieve item sprite from itemId and display it
 		if (itemId and SETTINGS.isTrainerItemSpriteDisplayed()):
-			itemSpritePath = os.path.join(ITEMSPRITE_FOLDER, f"{itemId}.png")
-			if not os.path.exists(itemSpritePath):
-				itemSpritePath = os.path.join(ITEMSPRITE_FOLDER, "0.png")
+			itemSpritePath = ITEMSPRITE_FOLDER / f"{itemId}.png"
+			if not itemSpritePath.exists():
+				itemSpritePath = ITEMSPRITE_FOLDER / "0.png"
 
 			itemSprites[i] = Image.open(itemSpritePath).convert("RGBA").resize((TRAINER_ITEMS_SPRITE_SIZE, TRAINER_ITEMS_SPRITE_SIZE), Image.NEAREST)
 			itemSprites[i] = ImageEnhance.Brightness(itemSprites[i]).enhance(0.3 if pokemonKo else 1)

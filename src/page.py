@@ -36,10 +36,32 @@ STATUS_RUNNING = "#36C98F"
 STATUS_STOPPED = "#F06464"
 STATUS_CHECKING = "#F0A43C"
 
+EMPTY_PARTY_TEXT = "Nothing displayed ? Make sure the Lua script is running, and try opening the menu in-game !"
 FONT = "Segoe UI"
 
+# Footer methods declaration, defined down below
+def createFooter(parent): pass
+def openOutputFolder(): pass
+
+
 # ======================================================
-# PAGE COMPONENT
+# BOX PAGE COMPONENT (used for Installation - Page)
+# ======================================================
+class BoxPage:
+    def __init__(self, parent):
+        self.sections = {} # Not used, needed by Page structure
+        self.frame = tk.Frame(parent, bg = SECTION_COLOR)
+
+        # Bottom footer with open output folder
+        self.footerFrame = createFooter(self.frame)
+
+        # Each page puts its widgets in here
+        self.content = tk.Frame(self.frame, bg = SECTION_COLOR)
+        self.content.pack(fill = "both", expand = True)
+
+
+# ======================================================
+# REGULAR PAGE COMPONENT (used for Party - Boxes - Trainer)
 # ======================================================
 class InterfacePage:
     def __init__(self, parent, name, sections = None, checkboxes = None, textboxes = None, optionals = None, settings = None):
@@ -121,7 +143,7 @@ class InterfacePage:
                 self.settings["sections"].get("Trainer", {}).get("optionals"))
             self.updateSelectAllLabel()
 
-        self.createFooter()
+        createFooter(self.optionsSection)
         
 
     # --------------------------------------------------
@@ -149,6 +171,9 @@ class InterfacePage:
             imageLabel = tk.Label(imageArea, bg = BACKGROUND_COLOR)
             imageLabel.place(relx = 0.5, rely = 0.5, anchor = "center")
 
+            if self.name == "Party":
+                imageLabel.config(text = EMPTY_PARTY_TEXT, font = (FONT, 10), fg = MUTED_COLOR)
+
             self.imageAreas[section] = imageArea
             self.imageLabels[section] = imageLabel
 
@@ -170,7 +195,13 @@ class InterfacePage:
 
         image = displayedImage.convert("RGBA")
         self.previewPhotos[section] = ImageTk.PhotoImage(image)
-        self.imageLabels[section].config(image = self.previewPhotos[section])
+
+        # Display a help message instead of a fully transparent party
+        isEmpty = self.name == "Party" and image.getchannel("A").getbbox() is None
+
+        self.imageLabels[section].config(image = "" if isEmpty else self.previewPhotos[section],
+            text = EMPTY_PARTY_TEXT if isEmpty else "")
+
         self.imageAreas[section].config(width = max(IMAGE_AREA_WIDTH, image.width),
             height = max(IMAGE_AREA_HEIGHT, image.height))
 
@@ -868,30 +899,33 @@ class InterfacePage:
             self.toggleArrow.config(text = "▸")
 
 
-    # --------------------------------------------------
-    # FOOTER
-    # --------------------------------------------------
-    def createFooter(self):
-        self.footerFrame = tk.Frame(self.optionsSection, bg = SECTION_COLOR)
-        self.footerFrame.pack(fill = "x", side = "bottom", padx = 18)
-        ttk.Separator(self.footerFrame, bootstyle = "secondary").pack(fill = "x", pady = (12, 10))
+# --------------------------------------------------
+# FOOTER
+# --------------------------------------------------
+def createFooter(parent):
+    footerFrame = tk.Frame(parent, bg = SECTION_COLOR)
+    footerFrame.pack(fill = "x", side = "bottom", padx = 18)
+    ttk.Separator(footerFrame, bootstyle = "secondary").pack(fill = "x", pady = (12, 10))
 
-        footerRow = tk.Frame(self.footerFrame, bg = SECTION_COLOR)
-        footerRow.pack(fill = "x", pady = (0, 12))
+    footerRow = tk.Frame(footerFrame, bg = SECTION_COLOR)
+    footerRow.pack(fill = "x", pady = (0, 12))
 
-        self.footerLabel = tk.Label(footerRow, text = "Script currently running... Your changes are automatically saved.",
-            font = (FONT, 9), bg = SECTION_COLOR, fg = MUTED_COLOR)
-        self.footerLabel.pack(side = "left")
+    footerLabel = tk.Label(footerRow, text = "Script currently running... Your changes are automatically saved.",
+        font = (FONT, 9), bg = SECTION_COLOR, fg = MUTED_COLOR)
+    footerLabel.pack(side = "left")
 
-        self.openFolderButton = tk.Label(footerRow, text = "📂 Open Output Folder", font = (FONT, 9),
-            bg = BUTTON_COLOR, fg = MUTED_COLOR, cursor = "hand2", padx = 14, pady = 6)
-        self.openFolderButton.pack(side = "right")
-        self.openFolderButton.bind("<Button-1>", lambda event: self.openOutputFolder())
-        self.openFolderButton.bind("<Enter>", lambda event: self.openFolderButton.config(bg = BUTTON_HOVER, fg = ACCENT_COLOR))
-        self.openFolderButton.bind("<Leave>", lambda event: self.openFolderButton.config(bg = BUTTON_COLOR, fg = MUTED_COLOR))
+    openFolderButton = tk.Label(footerRow, text = "📂 Open Output Folder", font = (FONT, 9),
+        bg = BUTTON_COLOR, fg = MUTED_COLOR, cursor = "hand2", padx = 14, pady = 6)
+    openFolderButton.pack(side = "right")
+    openFolderButton.bind("<Button-1>", lambda event: openOutputFolder())
+    openFolderButton.bind("<Enter>", lambda event: openFolderButton.config(bg = BUTTON_HOVER, fg = ACCENT_COLOR))
+    openFolderButton.bind("<Leave>", lambda event: openFolderButton.config(bg = BUTTON_COLOR, fg = MUTED_COLOR))
 
-    def openOutputFolder(self):
-        try:
-            os.startfile(OUTPUT_FOLDER)
-        except Exception as error:
-            print(f"Could not open output folder: {error}")
+    footerFrame.openFolderButton = openFolderButton
+    return footerFrame
+
+def openOutputFolder():
+    try:
+        os.startfile(OUTPUT_FOLDER)
+    except Exception as error:
+        print(f"Could not open output folder : {error}")
