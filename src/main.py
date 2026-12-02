@@ -17,6 +17,8 @@ from interface import MainInterface, LUA_CHECKING, LUA_RUNNING, LUA_STOPPED
 #        --paths src --collect-all ttkbootstrap --hidden-import PIL._tkinter_finder src/main.py
 #--------------------------------------------------
 
+VERSION = 1.3
+
 class PlatinumKaizoDisplay:
     def __init__(self):
         self.frames = 0
@@ -29,7 +31,7 @@ class PlatinumKaizoDisplay:
         self.luaStopped = 0
         self.currentTrainer = None
 
-        self.interface = MainInterface(pages = DEFAULT_SETTINGS, settings = SETTINGS.currentSettings)
+        self.interface = MainInterface(pages = DEFAULT_SETTINGS, settings = SETTINGS.currentSettings, version = VERSION)
         self.interface.onTrainerPreview = trainer.generateTrainerCard
         self.interface.handleOptionsChanged = self.refreshImage
         self.interface.onSettingsChanged = self.quickRefresh

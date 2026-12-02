@@ -4,8 +4,7 @@ from typing import Dict
 import ttkbootstrap as ttk
 from ctypes import wintypes
 
-import file
-from file import ICONSPRITE_FOLDER, VERSION_FILE, INPUT_FILE
+from file import ICONSPRITE_FOLDER, INPUT_FILE
 from page import InterfacePage
 from logs import LogCapture, LogsPage
 from installation import InstallationPage
@@ -33,12 +32,11 @@ LUA_STOPPED = -1
 
 FONT = "Segoe UI"
 
-
 # ======================================================
 # MAIN APPLICATION
 # ======================================================
 class MainInterface:
-    def __init__(self, pages, settings):
+    def __init__(self, pages, settings, version):
         self.pages: Dict[str, InterfacePage] = {}
         self.currentPage = None
         self.settings = settings
@@ -69,7 +67,7 @@ class MainInterface:
         self.root.bind_all("<Button-1>", self.clearFocus, add = "+")
 
         # Notify user when ready to use
-        print("Platinum Kaizo Display version " + file.safeReadFile(VERSION_FILE) +  " currently running...")
+        print(f"Platinum Kaizo Display version {version} currently running...")
         print("Make sure PlatinumKaizoDisplay.lua script is also running !\n")
         
 

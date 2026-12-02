@@ -2,6 +2,8 @@
 -- Credits for Platinum data structure : https://github.com/yling/yPokeStats
 -- Credits for Platinum Kaizo addresses : https://github.com/anastarawneh/PKLuaScript
 
+VERSION = 1.3
+
 -- BizHawk : use frame count instead of os.clock() for emulator-time scheduling.
 local lastFrame = emu.framecount()
 local FRAMES_PER_SECOND = 60
@@ -47,20 +49,6 @@ local SHUFFLE = {
     {0x28, 0x48, 0x08, 0x68}, {0x28, 0x68, 0x08, 0x48}, {0x48, 0x28, 0x08, 0x68}, {0x68, 0x28, 0x08, 0x48},
     {0x48, 0x68, 0x08, 0x28}, {0x68, 0x48, 0x08, 0x28}, {0x28, 0x48, 0x68, 0x08}, {0x28, 0x68, 0x48, 0x08},
     {0x48, 0x28, 0x68, 0x08}, {0x68, 0x28, 0x48, 0x08}, {0x48, 0x68, 0x28, 0x08}, {0x68, 0x48, 0x28, 0x08}}
-
-
--- Get lua script version from VERSION file
-function getVersion()
-    local version = "?"
-    local f = io.open("./VERSION", "r")
-
-    if f then
-        version = f:read("*a")
-        f:close()
-    end
-
-    return version
-end
 
 
 -------------------------------------------------------------------
@@ -430,7 +418,7 @@ function sendPokemonData()
     end
 end
 
-print("Platinum Kaizo Display lua script version " .. getVersion() .. " currently running...")
+print("Platinum Kaizo Display lua script version " .. VERSION .. " currently running...")
 print("Make sure PlatinumKaizoDisplay.exe is also running !")
 
 -- Runs once at the end of each frame
