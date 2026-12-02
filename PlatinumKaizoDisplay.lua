@@ -410,10 +410,10 @@ function sendPokemonData()
 				f:write(frames .. "\n" .. starterPokemon .. "\n" .. partyPokemon .. "\n" .. boxPokemon .. "\n" .. deadPokemon .. "\n" .. trainerParty .. "\n" .. doubleTrainerParty .. "\n" .. defeatedTrainers)
 				f:close()
 			else
-				displayBuffer:print("Cannot write pokemon data\n")
+				print("Cannot write pokemon data\n")
 			end
 		else
-			displayBuffer:print('Cannot find current folder, run "PlatinumKaizoDisplay.exe" and restart DeSmuME\n')
+			print('Cannot find current folder, run "PlatinumKaizoDisplay.exe" and restart DeSmuME\n')
 		end
     end
 end
