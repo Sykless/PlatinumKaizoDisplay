@@ -5,7 +5,7 @@ import ttkbootstrap as ttk
 from ctypes import wintypes
 
 import file
-from file import VERSION_FILE, INPUT_FILE
+from file import ICONSPRITE_FOLDER, VERSION_FILE, INPUT_FILE
 from page import InterfacePage
 from logs import LogCapture, LogsPage
 from installation import InstallationPage
@@ -53,9 +53,11 @@ class MainInterface:
         self.logCapture.install()
 
         # Init Window
+        self.setupWindowsAppId()
         self.setupWindowsDpi()
         self.root = ttk.Window(themename = "darkly")
         self.root.title("Pokémon Platinum Kaizo Display")
+        self.setupIcon()
 
         # Setup size, style
         self.setupWindow()
@@ -127,6 +129,53 @@ class MainInterface:
 
         except Exception as error:
             print(f"Title bar customization failed: {error}")
+
+    def setupWindowsAppId(self):
+        try:
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pokemon.platinum.kaizo.display")
+        except (AttributeError, OSError):
+            pass
+
+    def setupIcon(self):
+        iconPath = ICONSPRITE_FOLDER / "icon.ico"
+        self.root.iconbitmap(str(iconPath))
+
+        # Re-apply icon with ctypes to avoid ttkbootstrap overriding it
+        self.root.after(10, lambda: self.setupWindowsIcon(iconPath))
+
+    # ttkbootstrap overrides the icon so we kinda have to reinvent the wheel
+    def setupWindowsIcon(self, iconPath):
+        try:
+            user32 = ctypes.windll.user32
+            user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+            user32.GetAncestor.restype = wintypes.HWND
+            user32.LoadImageW.argtypes = [wintypes.HINSTANCE, wintypes.LPCWSTR, wintypes.UINT, ctypes.c_int, ctypes.c_int, wintypes.UINT]
+            user32.LoadImageW.restype = wintypes.HANDLE
+            user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+            user32.SendMessageW.restype = ctypes.c_ssize_t
+            hwnd = user32.GetAncestor(self.root.winfo_id(), 2) or self.root.winfo_id()
+
+            IMAGE_ICON = 1
+            LR_LOADFROMFILE = 0x10
+            WM_SETICON = 0x0080
+            ICON_SMALL = 0
+            ICON_BIG = 1
+
+            # Windows picks the closest frame from the .ico for each size
+            bigIcon = user32.LoadImageW(None, str(iconPath), IMAGE_ICON,
+                user32.GetSystemMetrics(11), user32.GetSystemMetrics(12), LR_LOADFROMFILE)
+            smallIcon = user32.LoadImageW(None, str(iconPath), IMAGE_ICON,
+                user32.GetSystemMetrics(49), user32.GetSystemMetrics(50), LR_LOADFROMFILE)
+
+            if not bigIcon or not smallIcon:
+                print(f"Could not load icon file: {iconPath}")
+                return
+
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, smallIcon)
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, bigIcon)
+
+        except Exception as error:
+            print(f"Window icon failed: {error}")
 
 
     # --------------------------------------------------

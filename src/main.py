@@ -7,6 +7,16 @@ import trainer
 from settings import SETTINGS, DEFAULT_SETTINGS, PARTY, BOX, DEAD, TRAINER
 from interface import MainInterface, LUA_CHECKING, LUA_RUNNING, LUA_STOPPED
 
+#--------------------------------------------------
+# Prerequisites :
+#    python -m pip install pyinstaller ttkbootstrap pillow    
+#
+# Run this command to package the app into an executable file :
+#    python -m PyInstaller --noconfirm --clean --onefile --windowed
+#        --name PlatinumKaizoDisplay --icon="sprites/icons/icon.ico" --add-data "sprites/icons;sprites/icons"
+#        --paths src --collect-all ttkbootstrap --hidden-import PIL._tkinter_finder src/main.py
+#--------------------------------------------------
+
 class PlatinumKaizoDisplay:
     def __init__(self):
         self.frames = 0
@@ -25,7 +35,7 @@ class PlatinumKaizoDisplay:
         self.interface.onSettingsChanged = self.quickRefresh
         self.interface.setLuaStatus(LUA_CHECKING)
         file.onImageReady = self.interface.updatePageImage
-
+        
 
     # Call main loop
     def run(self):
@@ -88,7 +98,7 @@ class PlatinumKaizoDisplay:
         if (image == DEAD):
             columnNumber, rowNumber = SETTINGS.deadBoxSize()
             party.generatePlayerPartyImage(DEAD, self.deadLine, columnNumber, rowNumber, customSize = True)
-
+ 
 
     # Display trainer image from retrieved emulator data
     def refreshTrainerImage(self):
