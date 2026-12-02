@@ -638,6 +638,10 @@ class InterfacePage:
             bg = SECTION_COLOR, fg = TEXT_COLOR, cursor = "hand2")
         self.titleLabel.pack(side = "left")
 
+        self.createInfoButton(headerFrame,
+            "When looking for the next trainer to fight, optional trainers are skipped unless they are ticked.").pack(
+            side = "left", padx = (10, 0), pady = (2, 0))
+
         # Select all / Deselect all, aligned to the right
         self.selectAllLabel = tk.Label(headerFrame, text = "Select all", font = (FONT, 11),
             bg = SECTION_COLOR, fg = MUTED_COLOR, cursor = "hand2")
@@ -649,6 +653,47 @@ class InterfacePage:
         # Make the entire header clickable
         for widget in (headerFrame, self.toggleArrow, self.titleLabel):
             widget.bind("<Button-1>", lambda event: self.toggleOptionals())
+
+
+    # Round "?" button that shows a tooltip while hovered
+    def createInfoButton(self, parent, text):
+        size = 20
+        button = tk.Canvas(parent, width = size, height = size, bg = SECTION_COLOR,
+            highlightthickness = 0, borderwidth = 0, cursor = "question_arrow")
+        circle = button.create_oval(1, 1, size - 1, size - 1, fill = BUTTON_COLOR, outline = MUTED_COLOR)
+        mark = button.create_text(size // 2, size // 2, text = "?", font = (FONT, 9, "bold"), fill = MUTED_COLOR)
+
+        tooltip = {"window": None}
+
+        def show(event):
+            button.itemconfigure(circle, outline = ACCENT_COLOR)
+            button.itemconfigure(mark, fill = ACCENT_COLOR)
+
+            if tooltip["window"]:
+                return
+
+            window = tk.Toplevel(button)
+            window.wm_overrideredirect(True)
+            window.attributes("-topmost", True)
+            window.configure(bg = "#343A43")
+            tk.Label(window, text = text, font = (FONT, 9), bg = BUTTON_COLOR, fg = "#E5E7EB",
+                justify = "left", wraplength = 250, padx = 10, pady = 8).pack(padx = 1, pady = 1)
+
+            # Place the bubble just under the button
+            window.geometry(f"+{button.winfo_rootx()}+{button.winfo_rooty() + size + 6}")
+            tooltip["window"] = window
+
+        def hide(event):
+            button.itemconfigure(circle, outline = MUTED_COLOR)
+            button.itemconfigure(mark, fill = MUTED_COLOR)
+
+            if tooltip["window"]:
+                tooltip["window"].destroy()
+                tooltip["window"] = None
+
+        button.bind("<Enter>", show)
+        button.bind("<Leave>", hide)
+        return button
 
 
     # --------------------------------------------------
