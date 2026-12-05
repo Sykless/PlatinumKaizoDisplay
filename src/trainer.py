@@ -79,12 +79,12 @@ class TrainerData:
 		return self.name + ((" + " + self.doublePartner.name) if self.doublePartner else "")
 
 	def __str__(self):
-		return f'TrainerData("{self.name}", {self.address:#010X}, {self.bitNumber.value}, [{",".join(str(pokedexId) for pokedexId in self.pokemonTeam)}], defeated = "{self.defeated}", skipped = "{self.skipped}", trainerId = {self.trainerId})'
+		return f'TrainerData("{self.name}", {self.address:#010X}, {self.bitNumber.value}, [{",".join(str(pokedexId) for pokedexId in self.pokemonTeam)}], optional = "{self.optional}", defeated = "{self.defeated}", skipped = "{self.skipped}", trainerId = {self.trainerId})'
 
 	def __eq__(self, trainer):
 		if not isinstance(trainer, TrainerData):
 			return False
-		return self.name == trainer.name and self.pokemonTeam == trainer.pokemonTeam and self.itemList == trainer.itemList
+		return self.name == trainer.name and self.address == trainer.address and self.trainerId == trainer.trainerId and self.pokemonTeam == trainer.pokemonTeam and self.itemList == trainer.itemList
 
 
 # --------------------------------------------------
@@ -183,7 +183,7 @@ def refreshTrainerList(pickedStarter, defeatedTrainers):
 						isCurrentPath = False
 
 					# Started current path but didn't finish it : might continue if alternative path is not cleared
-					if (isCurrentPath and step == -1 and pathTrainer.defeated and not trainer.optional and not trainer.skipped):
+					if (isCurrentPath and step == -1 and pathTrainer.defeated and not trainer.optional and not trainer.skipped and not currentPathTrainerId):
 						currentPathTrainerId = trainerId
 
 					# Check if trainers are defeated in the alternative path
@@ -251,13 +251,34 @@ def getNextTrainer(currentPathTrainerId):
 	# Nominal case : next trainer is the first undefeated trainer
 	nextTrainerId = veryNextTrainerId
 
-	# Particular case : we defeated a trainer in a later zone
-	if (lastDefeatedTrainerId > veryNextTrainerId):
+	# Particular case : we defeated a trainer in a later zone (skip Hearthome Gym since trainer order is messed up)
+	if (lastDefeatedTrainerId > veryNextTrainerId and trainerList[lastDefeatedTrainerId].zone != "Hearthome Gym"):
 		lastDefeatedTrainer = trainerList[lastDefeatedTrainerId]
+		newTrainerId = lastDefeatedTrainerId
 
 		# Stay in the same zone as the last defeated trainer if there are still trainers there
-		if (lastDefeatedTrainerId + 1 < len(trainerList) and trainerList[lastDefeatedTrainerId + 1].zone == lastDefeatedTrainer.zone):
-			nextTrainerId = lastDefeatedTrainerId + 1
+		while True:
+			newTrainerId += 1
+
+			# Went beyond Cynthia, stick to regular next trainer
+			if (newTrainerId >= len(trainerList)):
+				nextTrainerId = veryNextTrainerId
+				break
+
+			trainer = trainerList[newTrainerId]
+
+			# Only fight mandatory trainers
+			if (trainer.optional and not optionalsZones.get(trainer.zone, False) or trainer.skipped):
+				continue
+
+			# Fought the last trainer in the zone, go back to regular next trainer
+			if (trainer.zone != lastDefeatedTrainer.zone):
+				nextTrainerId = veryNextTrainerId
+				break
+
+			# No counter-indication, take the next mandatory trainer in the same zone
+			nextTrainerId = newTrainerId
+			break
 
 	return trainerList[nextTrainerId]
 
@@ -334,6 +355,8 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 					if (pokemonData.pokedexId == pokedexId and pokemonData.itemId == itemId):
 						pokemonKo = (pokemonData.currentHp == 0)
 						break
+				if (pokemonKo):
+					break
 
 		# Retrieve Pokémon sprite from pokedexId and display it
 		if (pokedexId):
@@ -384,6 +407,13 @@ def generateTrainerCard(trainer: TrainerData, trainerParty: list[PokemonData] = 
 	return outputImage
 
 
+# Make a unique pokemon/item set to compare teams
+def buildPartySet(party: list[PokemonData]):
+	trainerPokemons = [pokemonData.pokedexId for pokemonData in party]
+	trainerItems = [pokemonData.itemId for pokemonData in party]
+	return set(zip(trainerPokemons, trainerItems))
+
+
 # Find which trainer we're battling from the provided trainer team
 def findTrainerFromTeam(oldTrainer: TrainerData, trainerParty: list[PokemonData], doubleTrainerParty: list[PokemonData]):
 	
@@ -391,43 +421,34 @@ def findTrainerFromTeam(oldTrainer: TrainerData, trainerParty: list[PokemonData]
 	if (not trainerParty):
 		return False, oldTrainer
 
-	# Search a match with both trainer and double trainer team
-	for currentParty in [trainerParty, doubleTrainerParty]:
+	# Extract Pokémons with held items and create a pairs set
+	battleTrainerSet = buildPartySet(trainerParty)
+	battleDoubleTrainerSet = buildPartySet(doubleTrainerParty)
 
-		# Extract Pokémons with held items and create a pairs set
-		trainerPokemons = [pokemonData.pokedexId for pokemonData in currentParty]
-		trainerItems = [pokemonData.itemId for pokemonData in currentParty]
-		battledTrainerPairs = set(zip(trainerPokemons, trainerItems))
+	# Add back superbosses when searching for a trainer in battle
+	trainers = getTrainerList() + [trainer for trainer in TRAINERLIST if trainer.superboss]
+
+	# Particular case : on squad double battles, empty double partner team
+	if (battleTrainerSet == battleDoubleTrainerSet):
+		battleDoubleTrainerSet = []
+		doubleTrainerParty = []
+
+	# Search a match with both trainer and double trainer team
+	for currentPartySet in [battleTrainerSet, battleDoubleTrainerSet]:
 
 		# Iterate on each trainer to find a matching team
-		for trainer in TRAINERLIST:
-
-			# Not even the same number of Pokémons, skip
-			if (len(trainer.pokemonTeam) != len(trainerPokemons)):
-				continue
+		for trainer in trainers:
 
 			# Create a pairs set from trainer database for easier comparison
 			trainerPairs = set(zip(trainer.pokemonTeam, trainer.itemList))
 
 			# Found a match, check if trainer team is KO and return it
-			if (battledTrainerPairs == trainerPairs):
+			if (currentPartySet == trainerPairs):
 				battledTrainer = copy.deepcopy(trainer)
 				battledTrainer.deadTeam = all(trainerData.currentHp == 0 for trainerData in trainerParty + doubleTrainerParty)
 				return True, battledTrainer
 
 	return False, oldTrainer
-
-
-# Find id in current trainer list
-def getTrainerId(trainer: TrainerData):
-	trainerList = getTrainerList()
-
-	for trainerId in range(len(trainerList)):
-		if (trainerList[trainerId] == trainer):
-			return trainerId
-
-	# Not found
-	return -1
 
 
 # Fill trainer list with data retrieved from documentation
@@ -500,10 +521,10 @@ TRAINERLIST = [
 	TrainerData("Leader Gardenia", "Eterna Gym", 0xD076, BitNumber(1), [241,5479,272,350,407,389], [157,267,266,234,234,157], "gardenia", boss = True, levelCap = 38),
 	TrainerData("Galactic Amalthia", "Team Galactic Eterna Building", 0xE0BE, BitNumber(5), [324,166,305,110,281], [185,269,275,281,210], "galacticgrunt"),
 	TrainerData("Scientist Galileo", "Team Galactic Eterna Building", 0xE0F1, BitNumber(7), [375,120,132,125,75], [217,270,154,265,275], "scientist-gen4dp"),
-	TrainerData("Galactic Callisto", "Team Galactic Eterna Building", 0xE0BD, BitNumber(2), [449,299,64,331,35], [157,234,230,213,272], "galacticgrunt"),
+	TrainerData("Galactic Callisto", "Team Galactic Eterna Building", 0xE0BD, BitNumber(2), [449,299,64,331,35], [157,234,230,213,272], "galacticgruntf"),
 	TrainerData("Galactic Europa", "Team Galactic Eterna Building", 0xE0BE, BitNumber(7), [459,471,364,36,178], [275,255,234,202,314], "galacticgrunt"),
 	TrainerData("Galactic Ganymede", "Team Galactic Eterna Building", 0xE0BD, BitNumber(4), [15,202,82,51,197], [275,234,191,221,234], "galacticgrunt"),
-	TrainerData("Galactic Io", "Team Galactic Eterna Building", 0xE0BE, BitNumber(6), [168,372,126,93,233], [217,214,203,191,267], "galacticgrunt"),
+	TrainerData("Galactic Io", "Team Galactic Eterna Building", 0xE0BE, BitNumber(6), [168,372,126,93,233], [217,214,203,191,267], "galacticgruntf"),
 	TrainerData("Commander Jupiter", "Team Galactic Eterna Building", 0xE01F, BitNumber(5), [435,101,130,308,337,465], [210,201,186,214,265,272], "jupiter", boss = True),
 	TrainerData("Cyclist Axel", "Route 206", 0xE08D, BitNumber(3), [311,327], [242,265], "cyclist-gen4",
 		doublePartner = TrainerData("Cyclist John", "Route 206", 0xE08D, BitNumber(1), [312,397], [267,244], "cyclist-gen4")),
@@ -557,7 +578,7 @@ TRAINERLIST = [
 	TrainerData("Belle & Pa Ava & Matt", "Route 210 South", 0xE0AE, BitNumber(2), [428,326,182,25,289], [251,214,238,236,234], "bellepa"),
 	TrainerData("Pkmn Breeder Johnny", "Route 210 South", 0xE091, BitNumber(1), [219,126,114,463,39,238], [275,207,204,207,230,230], "pokemonbreeder-gen4"),
 	TrainerData("Waitress Kati", "Café", 0xE0B7, BitNumber(6), [242,241], [158,157], "waitress-gen4", optional = True),
-	TrainerData("Gambler John Keating", "Café", None, BitNumber(None), [241,122,250,398,99,467], [205,202,202,230,217,298], "gambler", superboss = True),
+	TrainerData("Gambler John Keating", "Café", 0, BitNumber(0), [241,122,250,398,99,467], [205,202,202,230,217,298], "gambler", superboss = True),
 	TrainerData("Ruin Maniac Calvin", "Route 215", 0xE0B0, BitNumber(0), [346,347,140,138,366], [234,201,187,187,226], "ruinmaniac"),
 	TrainerData("CyclistF Cecelia", "Route 215", 0xE0B0, BitNumber(3), [457,101,284,436], [222,267,195,215], "cyclistf-gen4"),
 	TrainerData("Twins Teri & Tia", "Route 215", 0xE092, BitNumber(1), [312,311,314,313,279,119], [270,270,150,270,186,243], "twins-gen4dp"),
@@ -593,7 +614,7 @@ TRAINERLIST = [
 	TrainerData("Beauty Britney", "Valor Lakefront", 0xDF94, ExactNumber(5), [303,38], [150,272], "beauty-gen4dp",
 		doublePartner = TrainerData("Dragon Tamer Elton", "Valor Lakefront", 0xDF94, ExactNumber(5), [334,352], [150,150], "dragontamer")),
 	TrainerData("Double Team Stevie and Lindsey", "Valor Lakefront", 0xE0E1, BitNumber(0), [317,463,402,53,326,288], [150,272,150,150,150,234], "doubleteam"),
-	TrainerData("Tuber Jared", "Route 213", 0xE097, BitNumber(3), [349,422], [208,158], "tuber", optional = True),
+	TrainerData("Tuber Jared", "Route 213", 0xE097, BitNumber(3), [349,1422], [208,158], "tuber", optional = True),
 	TrainerData("TuberF Chelsea", "Route 213", 0xE097, BitNumber(4), [129,422], [201,151], "tuberf", optional = True),
 	TrainerData("SwimmerF Mary", "Route 213", 0xE097, BitNumber(2), [26,55,224], [265,276,232], "swimmerf-gen4dp"),
 	TrainerData("Swimmer Sheltin", "Route 213", 0xE096, BitNumber(7), [68,319,117], [285,327,206], "swimmer-gen4dp"),
@@ -601,7 +622,7 @@ TRAINERLIST = [
 	TrainerData("Fisherman Kenneth", "Route 213", 0xE097, BitNumber(7), [457,367,171,369], [285,327,222,186], "fisherman-gen4"),
 	TrainerData("Sailor Paul", "Route 213", 0xE097, BitNumber(6), [210,279,67,87], [158,276,241,203], "sailor"),
 	TrainerData("Beauty Chelle", "Route 213", 0xDF94, ExactNumber(9), [112,301,123,327,171,154], [275,251,275,161,234,42], "beauty-gen4dp"),
-	TrainerData("PKMN Breeder Frank", "Pastoria City", None, BitNumber(None), [107,369,143,357,229,334], [230,230,202,204,230,202], "pokemonbreeder-gen4", superboss = True),
+	TrainerData("PKMN Breeder Frank", "Pastoria City", 0, BitNumber(0), [107,369,143,357,229,334], [230,230,202,204,230,202], "pokemonbreeder-gen4", superboss = True),
 	TrainerData("Barry #4 - Turtwig", "Pastoria City", 0xDE98, ExactNumber(2), [398,424,466,289,254,392], [214,157,157,157,266,275], "barry", starter = TURTWIG),
 	TrainerData("Barry #4 - Chimchar", "Pastoria City", 0xDE98, ExactNumber(2), [398,424,466,289,260,395], [251,270,268,214,268,201], "barry", starter = CHIMCHAR),
 	TrainerData("Barry #4 - Piplup", "Pastoria City", 0xDE98, ExactNumber(2), [398,424,466,289,257,389], [157,214,157,214,266,234], "barry", starter = PIPLUP),
@@ -610,10 +631,10 @@ TRAINERLIST = [
 	TrainerData("Tuber Jacky", "Pastoria Gym", 0xE0C8, BitNumber(1), [463,47,426,195,26,55], [272,217,211,234,275,157], "tuber"),
 	TrainerData("Parasol Lady Monet", "Pastoria Gym", 0xE0B4, BitNumber(3), [164,45,283,465,351,400], [244,267,204,150,270,214], "parasollady-gen4"),
 	TrainerData("TuberF Caitlyn", "Pastoria Gym", 0xE0C8, BitNumber(2), [184,40,317,25,186,71], [243,189,214,236,157,270], "tuberf"),
-	TrainerData("Pkmn Ranger Erick", "Pastoria Gym", 0xE0AE, BitNumber(5), [489,423,3,6,9,254], [221,234,267,275,243,214], "pokemonranger-gen4"),
+	TrainerData("Pkmn Ranger Erick", "Pastoria Gym", 0xE0AE, BitNumber(5), [489,1423,3,6,9,254], [221,234,267,275,243,214], "pokemonranger-gen4"),
 	TrainerData("Pkmn Ranger Sam", "Pastoria Gym", 0xE0C6, BitNumber(3), [68,289,134,154,350,423], [157,234,203,234,157,234], "pokemonrangerf-gen4"),
 	TrainerData("Leader CrasherWake", "Pastoria Gym", 0xD076, BitNumber(3), [211,260,272,62,143,419], [275,187,158,214,234,270], "crasherwake", boss = True, levelCap = 65),
-	TrainerData("Galactic Io", "Valor Lakefront", 0xDE98, ExactNumber(6), [323,103,94,275,467,474], [275,149,270,214,150,230], "galacticgrunt"),
+	TrainerData("Galactic Io", "Valor Lakefront", 0xDE98, ExactNumber(6), [323,103,94,275,467,474], [275,149,270,214,150,230], "galacticgruntf"),
 	TrainerData("Policeman Bobby", "Pokemon Mansion - Exterior", 0xE095, BitNumber(0), [326], [214], "policeman-gen4"),
 	TrainerData("Lady Melissa", "Pokemon Mansion - Exterior", 0xE094, BitNumber(3), [416], [297], "lady-gen4"),
 	TrainerData("Rich Boy Jason", "Pokemon Mansion - Exterior", 0xE094, BitNumber(2), [302], [234], "richboy-gen4"),
@@ -631,12 +652,12 @@ TRAINERLIST = [
 	TrainerData("Maid Latte (Left Side)", "Pokemon Mansion", 0xE0FA, BitNumber(4), [242], [189], "maid-gen4"),
 	TrainerData("Maid Mocha (Right Side)", "Pokemon Mansion", 0xE0FA, BitNumber(2), [429], [275], "maid-gen4"),
 	TrainerData("Gentleman Butler", "Pokemon Mansion", 0xE031, BitNumber(3), [149], [220], "gentleman-gen4dp"),
-	TrainerData("Policeman Danny", "Pokemon Mansion - Exterior", None, BitNumber(None), [59,229,110,411,310,306], [270,270,270,270,270,270], "policeman-gen4", superboss = True),
-	TrainerData("Galacticf Luna", "Clamberclaw Cliffs", 0xE092, BitNumber(2), [34,197,36,184,217,337], [255,234,158,299,230,210], "galacticgruntf"),
+	TrainerData("Policeman Danny", "Pokemon Mansion - Exterior", 0, BitNumber(0), [59,229,110,411,310,306], [270,270,270,270,270,270], "policeman-gen4", superboss = True),
+	TrainerData("Galacticf Luna", "Clamberclaw Cliffs", 0xE092, BitNumber(2), [34,197,36,184,217,337], [255,234,158,299,230,210], "galacticgrunt"),
 	TrainerData("Galactic Valetudo", "Clamberclaw Cliffs", 0xE092, BitNumber(7), [34,199,289,230,405,99], [214,230,234,230,221,203], "galacticgrunt", optional = True),
 	TrainerData("Galacticf Terra", "Clamberclaw Cliffs", 0xE092, BitNumber(3), [205,389,426,409,321,351], [184,194,211,213,234,270], "galacticgruntf"),
 	TrainerData("Galacticf Venus", "Clamberclaw Cliffs", 0xE093, BitNumber(1), [435,3,242,350,429,229], [270,281,202,202,203,230], "galacticgruntf"),
-	TrainerData("Galactic Squad Leda", "Clamberclaw Cliffs", 0xE093, BitNumber(3), [110,463,85,254,423,59], [255,234,230,214,187,265], "galacticsquad"),
+	TrainerData("Galactic Squad Leda", "Clamberclaw Cliffs", 0xE093, BitNumber(3), [110,463,85,254,1423,59], [255,234,230,214,187,265], "galacticsquad"),
 	TrainerData("Galacticf Amalthia", "Clamberclaw Cliffs", 0xE0C7, BitNumber(2), [324,213,335,212,342,282], [217,234,326,265,326,270], "galacticgruntf"),
 	TrainerData("Galactic Metis", "Clamberclaw Cliffs", 0xE0C7, BitNumber(1), [76,416,94,436,463,62], [230,255,281,150,272,158], "galacticgrunt"),
 	TrainerData("Galactic Themisto", "Clamberclaw Cliffs", 0xE092, BitNumber(4), [47,97,257,73,338,354], [230,234,217,281,214,203], "galacticgrunt"),
@@ -655,7 +676,7 @@ TRAINERLIST = [
 	TrainerData("Barry #5 - Chimchar", "Canalave City", 0xDE90, ExactNumber(1), [398,424,466,289,260,395], [157,251,268,214,187,270], "barry", levelCap = 65, starter = CHIMCHAR),
 	TrainerData("Barry #5 - Piplup", "Canalave City", 0xDE90, ExactNumber(1), [398,424,466,289,257,389], [157,251,268,214,157,270], "barry", levelCap = 65, starter = PIPLUP),
 	TrainerData("Galacticf Calypso", "Iron Island", 0xE0C2, BitNumber(5), [423,141,205,351], [234,187,222,268], "galacticgruntf",
-		doublePartner = TrainerData("Galactic Thalassa", "Iron Island", 0xE0C2, BitNumber(4), [437,348,139,73], [278,327,187,234], "galacticgrunt")),
+		doublePartner = TrainerData("Galactic Thalassa", "Iron Island", 0xE0C2, BitNumber(4), [437,348,139,73], [278,327,187,234], "galacticgruntf")),
 	TrainerData("Galacticf Despina", "Iron Island", 0xE0C9, BitNumber(1), [49,475,464,227], [213,326,185,244], "galacticgruntf",
 		doublePartner = TrainerData("Galacticf Galatea", "Iron Island", 0xE0C9, BitNumber(0), [36,282,468,241], [234,270,221,214], "galacticgruntf")),
 	TrainerData("Galactic Hippocamp", "Iron Island", 0xE0C3, BitNumber(1), [450,346,230,121], [237,217,234,157], "galacticgrunt", path = 1,
@@ -670,12 +691,12 @@ TRAINERLIST = [
 		doublePartner = TrainerData("Galacticf Laomedeia", "Iron Island", 0xE0BB, BitNumber(0), [330,142,472,178], [188,157,237,270], "galacticgruntf")),
 	TrainerData("Galactic Triton", "Iron Island", 0xDEC4, ExactNumber(2), [119,230,99,395], [265,197,221,214], "galacticgrunt", boss = True,
 		doublePartner = TrainerData("Galactic Neptune", "Iron Island", 0xDEC4, ExactNumber(2), [121,131,260,369], [266,234,187,187], "galacticgrunt", boss = True)),
-	TrainerData("Sailor Cesar", "Canalave Gym", 0xDED0, BitNumber(0), [437,319,226,462,369], [214,270,186,267,266], "sailor"),
-	TrainerData("Scientist Bill", "Canalave Gym", 0xDED0, BitNumber(0), [101,142,436,409,233], [269,221,158,238,158], "scientist-gen4dp"),
-	TrainerData("Idol Skylar", "Canalave Gym", 0xDED0, BitNumber(0), [330,306,227,12,472,205], [188,234,244,244,213,210], "idol"),
-	TrainerData("Hiker David", "Canalave Gym", 0xDED0, BitNumber(0), [297,206,76,302,181], [273,221,275,234,157], "hiker-gen4"),
+	TrainerData("Sailor Cesar", "Canalave Gym", 0xE0AC, BitNumber(7), [437,319,226,462,369], [214,270,186,267,266], "sailor"),
+	TrainerData("Scientist Bill", "Canalave Gym", 0xE09D, BitNumber(2), [101,142,436,409,233], [269,221,158,238,158], "scientist-gen4dp"),
+	TrainerData("Idol Skylar", "Canalave Gym", 0xE0B4, BitNumber(2), [330,306,227,12,472,205], [188,234,244,244,213,210], "idol"),
+	TrainerData("Hiker David", "Canalave Gym", 0xE0A7, BitNumber(0), [297,206,76,302,181], [273,221,275,234,157], "hiker-gen4"),
 	TrainerData("Leader Byron", "Canalave Gym", 0xD076, BitNumber(5), [376,365,149,462,208,385], [191,234,158,210,270,157], "byron", boss = True, levelCap = 74),
-	TrainerData("Galactic Pan", "Lake Valor", 0xE0BB, BitNumber(7), [47,454,423,272], [192,281,234,265], "galacticgrunt",
+	TrainerData("Galactic Pan", "Lake Valor", 0xE0BB, BitNumber(7), [47,454,1423,272], [192,281,234,265], "galacticgrunt",
 		doublePartner = TrainerData("Galactic Daphnis", "Lake Valor", 0xE0BF, BitNumber(1), [55,226,283,489], [243,186,270,267], "galacticgrunt")),
 	TrainerData("Galactic Epimetheus", "Lake Valor", 0xE0C8, BitNumber(4), [45,457,455,110], [158,221,214,158], "galacticgrunt",
 		doublePartner = TrainerData("Galactic Prometheus", "Lake Valor", 0xE0C1, BitNumber(7), [219,338,275,71], [275,214,270,265], "galacticgrunt")),
@@ -701,7 +722,7 @@ TRAINERLIST = [
 		doublePartner = TrainerData("Galacticf Terra", "Lake Verity", 0xDEC0, ExactNumber(5), [462,5479,389,344], [269,300,270,158], "galacticgruntf", boss = True)),
 	TrainerData("Skier Edward", "Route 216", 0xE09B, BitNumber(1), [221,22,203,234], [275,234,272,234], "skier"),
 	TrainerData("Skier Kaitlyn", "Route 216", 0xE09B, BitNumber(2), [225,335,18,182], [275,189,188,189], "skierf-gen4dp"),
-	TrainerData("Blackbelt Philip", "Route 216", 0xE0AA, BitNumber(0), [57,352,122,83], [234,266,234,259], "blackbelt-gen4dp"),
+	TrainerData("Blackbelt Philip", "Route 216", 0xE0AA, BitNumber(2), [57,352,122,83], [234,266,234,259], "blackbelt-gen4dp"),
 	TrainerData("Guitarist Garrett", "Route 216", 0xE09A, BitNumber(5), [101,295,124,441], [269,234,275,251], "guitarist-gen4"),
 	TrainerData("Ace Trainer Laura", "Route 216", 0xE09A, BitNumber(6), [362,154,241,448,373], [255,234,234,234,234], "acetrainersnowf"),
 	TrainerData("Ace Trainer Olivia", "Route 217", 0xE09B, BitNumber(5), [260,164,53,478,124,395], [187,234,251,230,230,234], "acetrainersnowf", optional = True),
@@ -746,12 +767,12 @@ TRAINERLIST = [
 	TrainerData("Leader Volkner", "Sunyshore Gym", 0xD076, BitNumber(7), [260,145,462,230,243,466], [187,157,189,157,157,270], "volkner", boss = True, levelCap = 100),
 	TrainerData("Veteran Grant", "Oreburgh Gate", 0xE0A8, BitNumber(0), [442,89,417,262,185], [212,234,202,275,220], "veteran-gen4", optional = True),
 	TrainerData("Worker Holden", "Fuego Ironworks", 0xE0F3, BitNumber(5), [303,208,257,59,78], [275,208,270,234,270], "worker-gen4", optional = True),
-	TrainerData("Worker Conrad", "Fuego Ironworks", 0xE0F3, BitNumber(6), [229,479,9,454,448], [213,275,210,230,297], "worker-gen4", optional = True),
+	TrainerData("Worker Conrad", "Fuego Ironworks", 0xE0F3, BitNumber(6), [229,2479,9,454,448], [213,275,210,230,297], "worker-gen4", optional = True),
 	TrainerData("Worker Dillan", "Fuego Ironworks", 0xE0F3, BitNumber(4), [227,68,6,306,323], [234,234,195,189,217], "worker-gen4", optional = True),
-	TrainerData("Ace Trainer Blake", "Route 216", 0xE09A, BitNumber(4), [424,137,352,143], [0, 0, 0, 0], "acetrainersnow", optional = True),
+	TrainerData("Ace Trainer Blake", "Route 216", 0xE09A, BitNumber(4), [424,233,352,143], [0, 0, 0, 0], "acetrainersnow", optional = True),
 	TrainerData("Skier Bradley", "Route 216", 0xE09B, BitNumber(0), [361,220,459], [0, 0, 0], "skier", optional = True),
 	TrainerData("Ace Trainer Maria", "Route 216", 0xE09A, BitNumber(7), [55,78,185,22], [0, 0, 0, 0], "acetrainersnowf", optional = True),
-	TrainerData("Skier Andrea", "Route 216", 0xE09A, BitNumber(3), [108,110,153,64], [0, 0, 0, 0], "skierf-gen4dp", optional = True),
+	TrainerData("Skier Andrea", "Route 216", 0xE09B, BitNumber(3), [108,110,153,64], [0, 0, 0, 0], "skierf-gen4dp", optional = True),
 	TrainerData("Pkmn Ranger Allison", "Route 212", 0xE096, BitNumber(0), [57], [220], "pokemonrangerf-gen4", optional = True),
 	TrainerData("Pkmn Ranger Jeffrey", "Route 212", 0xE095, BitNumber(7), [59], [217], "pokemonranger-gen4", optional = True),
 	TrainerData("Pkmn Ranger Taylor", "Route 212", 0xE095, BitNumber(6), [260], [230], "pokemonranger-gen4", optional = True),
@@ -790,17 +811,16 @@ TRAINERLIST = [
 	TrainerData("Galacticf Ariel", "Veilstone Warehouse", 0xE0CF, BitNumber(1), [131,475,242], [265,289,211], "galacticgruntf", path = 2,
 		doublePartner = TrainerData("Galacticf Bianca", "Veilstone Warehouse", 0xE0CF, BitNumber(2), [437,340,134], [150,234,234], "galacticgruntf", path = 2)),
 	TrainerData("Galactic Squad Mab", "Veilstone Warehouse", 0xE0CF, BitNumber(3), [115,176,334,416,31,337], [150,150,272,150,150,150], "galacticsquad"),
-	TrainerData("Galacticf Rosalind", "Veilstone Warehouse", 0xE0C9, BitNumber(5), [407,173,398,338,282,121], [234,275,70,234,270,230], "galacticgruntf"),
 	TrainerData("Galactic Squad Belinda", "Veilstone Warehouse", 0xE0CE, BitNumber(2), [148,303,342,212,472,452], [294,156,157,157,293,278], "galacticsquad", optional = True),
 	TrainerData("Galacticf Bebhionn", "Veilstone Warehouse", 0xE0DA, BitNumber(1), [134,184,2479], [211,270,291], "galacticgruntf", optional = True),
 	TrainerData("Galactic Erripaus", "Veilstone Warehouse", 0xE0DA, BitNumber(0), [437,160,80], [211,299,253], "galacticgrunt", optional = True),
 	TrainerData("Galactic Janus", "Veilstone Warehouse", 0xE0DA, BitNumber(4), [436,203,476,110,103,202], [205,293,270,211,270,234], "galacticgrunt"),
-	TrainerData("Galactic Oberon", "Veilstone Warehouse", 0xE0DA, BitNumber(6), [460,248,199], [270,234,234], "galacticgrunt",
-		doublePartner = TrainerData("Galactic Puck", "Veilstone Warehouse", 0xE0DA, BitNumber(7), [173,220,94], [275,275,154], "galacticgrunt")),
-	TrainerData("Scientist Stephano", "Veilstone Warehouse", 0xE0CE, BitNumber(4), [450,395,332,185,436,346], [212,214,230,270,184,234], "scientist-gen4dp", optional = True),
+	TrainerData("Galactic Oberon", "Veilstone Warehouse", 0xE0CF, BitNumber(6), [460,248,199], [270,234,234], "galacticgrunt",
+		doublePartner = TrainerData("Galactic Puck", "Veilstone Warehouse", 0xE0CF, BitNumber(7), [173,220,94], [275,275,154], "galacticgrunt")),
+	TrainerData("Scientist Stephano", "Veilstone Warehouse", 0xE0CE, BitNumber(4), [450,395,332,185,436,346], [212,214,230,270,184,234], "scientist-gen4dp"),
 	TrainerData("Galactic Prospero", "Veilstone Warehouse", 0xE0CE, BitNumber(6), [219,409,465,475,6,477], [275,230,270,293,215,214], "galacticgrunt"),
 	TrainerData("Galactic Alborix", "Galactic HQ", 0xE0DB, BitNumber(3), [227,475,317,94], [234,209,281,206], "galacticgrunt", optional = True),
-	TrainerData("Galactic Skymir", "Galactic HQ", 0xE0DA, BitNumber(6), [201,356,442], [297,234,221], "galacticgrunt", optional = True),
+	TrainerData("Galactic Skymir", "Galactic HQ", 0xE0DA, BitNumber(6), [6201,356,442], [297,234,221], "galacticgrunt", optional = True),
 	TrainerData("Galactic Loge", "Galactic HQ", 0xE0DA, BitNumber(5), [219,435,426], [270,270,206], "galacticgrunt", optional = True),
 	TrainerData("Galactic Hyperion", "Galactic HQ", 0xE0D8, BitNumber(4), [219,338,192], [221,291,270], "galacticgrunt", path = 1,
 		doublePartner = TrainerData("Galactic Prometheus", "Galactic HQ", 0xE0D8, BitNumber(5), [257,217,136], [293,273,205], "galacticgrunt", path = 1)),
@@ -813,16 +833,16 @@ TRAINERLIST = [
 		doublePartner = TrainerData("Galacticf Mimas", "Galactic HQ", 0xE0D0, BitNumber(6), [73,131,471], [215,221,234], "galacticgruntf", path = 1)),
 	TrainerData("Galacticf Daphnis", "Galactic HQ", 0xE0D8, BitNumber(7), [241,181,326], [292,202,211], "galacticgruntf", path = 2,
 		doublePartner = TrainerData("Galacticf Pan", "Galactic HQ", 0xE0D8, BitNumber(6), [28,275,295], [214,278,270], "galacticgruntf", path = 2)),
-	TrainerData("Galactic Kari", "Galactic HQ", 0xE0DB, BitNumber(1), [450,282,139,195,82,45], [286,230,187,187,275,281], "galacticgrunt", path = 1),
+	TrainerData("Galactic Kari", "Galactic HQ", 0xE0DB, BitNumber(1), [450,282,139,195,82,45], [286,230,187,187,275,281], "galacticgruntf", path = 1),
 	TrainerData("Galactic Geirrod", "Galactic HQ", 0xE0DA, BitNumber(2), [454,47,423], [281,234,234], "galacticgrunt", path = 1,
 		doublePartner = TrainerData("Galactic Greip", "Galactic HQ", 0xE0DA, BitNumber(3), [148,134,9], [270,299,289], "galacticgrunt", path = 1)),
+	TrainerData("Galactic Atlas", "Galactic HQ", 0xE0D1, BitNumber(0), [323,76,68,465,214], [298,187,206,209,201], "galacticgrunt", path = 2, optional = True),
 	TrainerData("Galactic Iapetus", "Galactic HQ", 0xE0D1, BitNumber(1), [344,476,205], [214,70,232], "galacticgrunt", path = 2,
 		doublePartner = TrainerData("Galacticf Phoebe", "Galactic HQ", 0xE0D8, BitNumber(3), [5479,426,355], [292,202,230], "galacticgruntf", path = 2)),
-	TrainerData("Galactic Atlas", "Galactic HQ", 0xE0D1, BitNumber(0), [323,76,68,465,214], [298,187,206,209,201], "galacticgrunt", path = 2, optional = True),
 	TrainerData("Galacticf Rhea", "Galactic HQ", 0xE0D9, BitNumber(7), [437,115,154,350,423,416], [205,294,291,202,205,290], "galacticgruntf", path = 2),
 	TrainerData("Galacticf Uranus", "Galactic HQ", 0xE0D0, BitNumber(0), [144,91,245,208,282,471], [215,214,234,212,234,230], "galacticgruntf"),
 	TrainerData("Leader Cyrus", "Galactic HQ", 0xDF4C, ExactNumber(1), [2386,409,485,379,477,486], [234,70,158,234,70,278], "cyrus"),
-	TrainerData("Galactic Io", "Galactic HQ", 0xDF4C, ExactNumber(2), [323,241,452,373,474,467], [270,278,294,215,290,292], "galacticgrunt"),
+	TrainerData("Galactic Io", "Galactic HQ", 0xDF4C, ExactNumber(2), [323,241,452,373,474,467], [270,278,294,215,290,292], "galacticgruntf"),
 	TrainerData("Commander Saturn", "Galactic HQ", 0xDFF5, BitNumber(5), [480,145,376,112,321,488], [157,215,157,275,234,234], "saturn", boss = True),
 	TrainerData("Galactic Ganymede", "Mount Coronet - Room 1", 0xE0CB, BitNumber(4), [208,328,82], [230,275,230], "galacticgrunt",
 		doublePartner = TrainerData("Galacticf Halimede", "Mount Coronet - Room 1", 0xE0CB, BitNumber(3), [199,416,409], [217,217,230], "galacticgruntf")),
@@ -837,7 +857,6 @@ TRAINERLIST = [
 	TrainerData("Galactic Cupid", "Coronet Highlands - Outside 1", 0xE0CA, BitNumber(1), [45,468,36], [234,234,158], "galacticgrunt", path = 1,
 		doublePartner = TrainerData("Galacticf Cressida", "Coronet Highlands - Outside 1", 0xE0C9, BitNumber(7), [474,131,217], [234,221,272], "galacticgruntf", path = 1)),
 	TrainerData("Galacticf Cordelia", "Coronet Highlands - Outside 1", 0xE0CA, BitNumber(2), [477,103,115,31,260,131], [234,270,234,281,234,265], "galacticgruntf", path = 2),
-	TrainerData("Galactic Puck", "Coronet Highlands - Outside 1", 0xE0CF, BitNumber(7), [173,220,94], [275,275,154], "galacticgrunt", optional = True),
 	TrainerData("Galactic Oberon", "Coronet Highlands - Outside 1", 0xDF4C, ExactNumber(3), [289,248,365,286,448,26], [214,234,217,213,270,191], "galacticgrunt",
 		doublePartner = TrainerData("Galacticf Titania", "Coronet Highlands - Outside 1", 0xDF4C, ExactNumber(3), [468,334,178,189,251,469], [188,188,230,234,234,213], "galacticgruntf")),
 	TrainerData("Galactic Proteus", "Coronet Highlands - Room 1", 0xE0CA, BitNumber(3), [132,53,392,97,461,235], [154,157,230,213,230,217], "galacticgrunt"),
@@ -851,18 +870,18 @@ TRAINERLIST = [
 	TrainerData("Galactic Squad Amalthia", "Coronet Highlands - Outside 2", 0xE0CC, BitNumber(6), [373,128,59,18,24,210], [188,214,270,270,213,217], "galacticsquad", path = 1),
 	TrainerData("Galacticf Miranda", "Coronet Highlands - Outside 2", 0xE0CB, BitNumber(2), [242,362,473,143,101,308], [234,210,270,270,270,234], "galacticgruntf", path = 2),
 	TrainerData("Galacticf Angrboda", "Coronet Highlands - Outside 2", 0xE0DB, BitNumber(2), [40,442,80,132,286,241], [71,234,71,71,230,189], "galacticgruntf", path = 3),
-	TrainerData("Galacticf Ariel", "Coronet Highlands - Outside 2", 0xE0CB, BitNumber(1), [196,295,154], [234,234,234], "galacticgruntf"),
-	TrainerData("Galacticf Umbriel", "Coronet Highlands - Outside 2", 0xE0CB, BitNumber(2), [197,164,124], [234,234,230], "galacticgruntf"),
+	TrainerData("Galacticf Ariel", "Coronet Highlands - Outside 2", 0xE0CC, BitNumber(1), [196,295,154], [234,234,234], "galacticgruntf",
+	    doublePartner = TrainerData("Galacticf Umbriel", "Coronet Highlands - Outside 2", 0xE0CC, BitNumber(2), [197,164,124], [234,234,230], "galacticgruntf")),
 	TrainerData("Galactic Callisto", "Coronet Highlands - Room 2", 0xE0CC, BitNumber(3), [121,346,82], [230,234,213], "galacticgrunt",
 		doublePartner = TrainerData("Galactic Hippocamp", "Coronet Highlands - Room 2", 0xE0CC, BitNumber(4), [450,78,230], [217,265,265], "galacticgrunt")),
 	TrainerData("Galactic Neptune", "Coronet Highlands - Room 2", 0xDF4C, ExactNumber(6), [395,260,160,376,131,321], [214,237,70,217,189,217], "galacticgrunt",
 		doublePartner = TrainerData("Galactic Triton", "Coronet Highlands - Room 2", 0xDF4C, ExactNumber(6), [145,149,82,2479,226,130], [269,270,189,213,221,70], "galacticgrunt")),
 	TrainerData("Galactic Mercury", "Spear Pillar", 0xDED0, ExactNumber(1), [432,149,94,275], [251,158,265,239], "galacticgrunt",
-		doublePartner = TrainerData("Galactic Venus", "Spear Pillar", 0xDED0, ExactNumber(1), [146,3,435,350], [298,301,270,270], "galacticgrunt")),
+		doublePartner = TrainerData("Galactic Venus", "Spear Pillar", 0xDED0, ExactNumber(1), [146,3,435,350], [298,301,270,270], "galacticgruntf")),
 	TrainerData("Commander Mars", "Spear Pillar", 0xDED0, ExactNumber(2), [445,142,260,385,38,380], [188,214,158,157,270,198], "mars",
 		doublePartner = TrainerData("Commander Jupiter", "Spear Pillar", 0xDED0, ExactNumber(2), [130,465,462,248,377,381], [275,211,191,70,210,234], "jupiter")),
-	TrainerData("Cyrus", "Distortion World", 0xDED0, BitNumber(0), [484,483,1386,461,485,486], [136,135,270,70,191,157], "cyrus"),
-	TrainerData("Cyrus", "Distortion World", 0xDED0, BitNumber(0), [1487], [112], "cyrus", boss = True),
+	TrainerData("Cyrus", "Distortion World", 0xDFF1, BitNumber(6), [484,483,1386,461,485,486], [136,135,270,70,191,157], "cyrus"),
+	TrainerData("Cyrus", "Distortion World", 0xDEEC, ExactNumber(2), [1487], [112], "cyrus", boss = True),
 	TrainerData("SwimmerF Miranda", "Route 223", 0xE0A1, BitNumber(5), [457,489,368,199], [255,213,213,255], "swimmerf-gen4dp", optional = True),
 	TrainerData("SwimmerF Aubree", "Route 223", 0xE0A1, BitNumber(6), [227,184,186,400], [213,217,213,202], "swimmerf-gen4dp", optional = True),
 	TrainerData("SwimmerF Paige", "Route 223", 0xE0A1, BitNumber(7), [350,461,143,91], [202,221,205,221], "swimmerf-gen4dp", optional = True),
@@ -880,12 +899,12 @@ TRAINERLIST = [
 	TrainerData("Hiker J.J Ahern", "Victory Road", 0xE0A7, BitNumber(5), [26,143,94,142,9,6], [300,221,265,217,268,249], "hiker-gen4"),
 	TrainerData("Bug Catcher Ford", "Victory Road", 0xE0A7, BitNumber(3), [135,143,121,80,51,142], [275,189,234,217,232,221], "bugcatcher-gen4dp"),
 	TrainerData("Ruin Maniac Greg", "Victory Road", 0xE0A6, BitNumber(6), [450,465,442,199,202,472], [187,272,234,157,217,213], "ruinmaniac"),
-	TrainerData("Idol Zoe", "Victory Road", 0xE0A7, BitNumber(4), [221,193,203,201,200,427], [213,213,213,213,213,262], "idol"),
+	TrainerData("Idol Zoe", "Victory Road", 0xE0A7, BitNumber(4), [221,193,203,25201,200,427], [213,213,213,213,213,262], "idol"),
 	TrainerData("Dragon Tamer Clinton", "Victory Road", 0xE0A6, BitNumber(7), [373,196,89,149,124,357], [188,196,234,205,275,255], "dragontamer"),
 	TrainerData("Sinister Hooded Figure", "Pokémon League", 0xE0DD, BitNumber(2), [208,233,68,321,354,378], [205,202,157,202,157,157], "sinister", optional = True),
 	TrainerData("Barry #6 - Turtwig", "Pokémon League", 0xDF7E, ExactNumber(1), [289,398,466,424,254,392], [202,306,270,275,214,298], "barry", starter = TURTWIG),
 	TrainerData("Barry #6 - Chimchar", "Pokémon League", 0xDF7E, ExactNumber(1), [289,398,466,424,260,395], [202,306,270,275,187,299], "barry", starter = CHIMCHAR),
-	TrainerData("Barry #6 - Piplup", "Pokémon League", 0xDF7E, ExactNumber(1), [289,398,466,424,257,389], [202,306,270,275,268,301], "barry", starter = PIPLUP),
+	TrainerData("Barry #6 - Piplup", "Pokémon League", 0xDF7E, ExactNumber(1), [289,398,466,424,257,389], [202,306,270,275,214,301], "barry", starter = PIPLUP),
 	TrainerData("Elite Four Aaron (Permanent Rain)", "Aaron Room", 0xDFF6, BitNumber(0), [205,469,416,283,330,99], [158,195,270,275,188,186], "aaron"),
 	TrainerData("Elite Four Bertha (Permanent Sandstorm)", "Bertha Room", 0xDFF6, BitNumber(1), [213,473,389,445,464,142], [234,270,234,188,158,270], "bertha"),
 	TrainerData("Elite Four Flint", "Flint Room", 0xDFF6, BitNumber(2), [383,480,103,229,6,467], [203,269,275,270,195,298], "flint"),

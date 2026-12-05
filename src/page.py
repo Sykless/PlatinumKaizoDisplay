@@ -318,6 +318,10 @@ class InterfacePage:
         self.updateSpritePreviews()
         self.updateTrainerBar()
 
+    def setPinnedTrainer(self, pinnedTrainer):
+        self.pinnedTrainer = pinnedTrainer
+        self.updateTrainerBar()
+        self.updateSpritePreviews()
 
     # Called every tick with the trainer currently in the game
     def setLiveTrainer(self, trainer):

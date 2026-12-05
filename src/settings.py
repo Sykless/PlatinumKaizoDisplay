@@ -26,7 +26,7 @@ DEFAULT_SETTINGS = {
         "optionals": {
             "Route 206": False, "Hearthome Gym": False, "Route 209": False, "Route 210 South": False,
             "Café": False, "Route 215": False, "Route 213": False, "Clamberclaw Cliffs": False,
-            "Snowpoint Gym": False, "Route 222": False, "Oreburgh Gate": False, "Route 217": False,
+            "Route 217": False, "Snowpoint Gym": False, "Route 222": False, "Oreburgh Gate": False,
             "Fuego Ironworks": False, "Route 216": False, "Route 212": False, "Route 220": False,
             "Route 221": False, "Wayward Cave": False, "Veilstone Warehouse": False, "Galactic HQ": False,
             "Mount Coronet - Room 1": False, "Coronet Highlands - Outside 1": False, "Route 223": False, "Pokémon League": False}

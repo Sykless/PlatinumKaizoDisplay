@@ -130,8 +130,10 @@ class InstallationPage(BoxPage):
         y = self.addText(TEXT_LEFT, y + 6, "Images should now be generated. They can be previewed and customized in the other tabs.\n" \
             "Add the ones you want as Image sources in OBS and they will be updated in real time.",
             textWidth)
+        y = self.addText(TEXT_LEFT, y + 6, "Pro tip : Blurry images ? Right click on source > Scale Filtering > Point for crispier images !",
+            textWidth)
         top = y + 6
-        y = self.addText(TEXT_LEFT, top, "You can find them in the \"OutputImage\" folder", textWidth, color = ACCENT_COLOR)
+        y = self.addText(TEXT_LEFT, top, "You can find your images in the \"OutputImage\" folder", textWidth, color = ACCENT_COLOR)
         self.folderStep = self.getArrowStart(top, y)
 
         # Troubleshooting

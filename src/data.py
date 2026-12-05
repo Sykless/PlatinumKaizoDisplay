@@ -9,6 +9,9 @@ STATS_NAMES = {
 }
 
 FORMS = {
+    6201: "Unown-G",
+    25201: "Unown-Z",
+
     1386: "Deoxys-Attack",
     2386: "Deoxys-Defense",
     3386: "Deoxys-Speed",
@@ -17,6 +20,9 @@ FORMS = {
     2412: "Burmy-Trash",
     1413: "Wormadam-Sandy",
     2413: "Wormadam-Trash",
+
+    1422: "Shellos-East",
+    1423: "Gastrodon-East",
 
     1479: "Rotom-Heat",
     2479: "Rotom-Wash",

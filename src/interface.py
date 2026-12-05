@@ -378,6 +378,9 @@ class MainInterface:
     def setLiveTrainer(self, trainer):
         self.pages["Trainer"].setLiveTrainer(trainer)
 
+    def setPinnedTrainer(self, trainer):
+        self.pages["Trainer"].setPinnedTrainer(trainer)
+
     def getPinnedTrainer(self):
         return self.pages["Trainer"].pinnedTrainer
 

@@ -229,7 +229,7 @@ function retrieveTrainerTeam(trainerData, opponentAddress, opponentBattleAddress
         originalMon = getTrainerPokemon(opponentAddress + PARTY_POKEMON_SIZE * partySlot)
 
         if (originalMon and originalMon.speciesId ~= 0) then
-            opponentParty[originalMon.pid] = originalMon
+            opponentParty[originalMon.pid .. originalMon.speciesId] = originalMon
         end
     end
 
@@ -237,13 +237,13 @@ function retrieveTrainerTeam(trainerData, opponentAddress, opponentBattleAddress
     for partySlot = 0, opponentPartySize - 1 do
         battleMon = getTrainerPokemon(opponentBattleAddress + PARTY_POKEMON_SIZE * partySlot)
 
-        if (battleMon and battleMon.speciesId ~= 0 and opponentParty[battleMon.pid]) then
-            opponentParty[battleMon.pid].currentHp = battleMon.currentHp
+        if (battleMon and battleMon.speciesId ~= 0 and opponentParty[battleMon.pid .. battleMon.speciesId]) then
+            opponentParty[battleMon.pid .. battleMon.speciesId].currentHp = battleMon.currentHp
         end
     end
 
     -- Final loop : copy trainer team data in file
-    for pid, pokemon in pairs(opponentParty) do
+    for pidkey, pokemon in pairs(opponentParty) do
         trainerData = trainerData .. "|" .. pokemon.speciesId .. "¤" .. pokemon.heldItem .. "¤" .. pokemon.currentHp
     end
 

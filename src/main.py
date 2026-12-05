@@ -123,6 +123,11 @@ class PlatinumKaizoDisplay:
             self.nextTrainer = trainer.getNextTrainer(currentPathTrainerId)
             pinnedTrainer = self.interface.getPinnedTrainer()
 
+            # Pinned trainer has been defeated, unpin it
+            if (pinnedTrainer and self.trainerList[pinnedTrainer.trainerId].defeated):
+                self.interface.setPinnedTrainer(None)
+                pinnedTrainer = None
+
             # Pinned trainer, override next trainer
             if (pinnedTrainer and pinnedTrainer != self.nextTrainer):
                 trainerOutputImage = trainer.generateTrainerCard(pinnedTrainer)
