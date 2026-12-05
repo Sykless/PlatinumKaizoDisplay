@@ -17,7 +17,7 @@ from interface import MainInterface, LUA_CHECKING, LUA_RUNNING, LUA_STOPPED
 #        --paths src --collect-all ttkbootstrap --hidden-import PIL._tkinter_finder src/main.py
 #--------------------------------------------------
 
-VERSION = 1.3
+VERSION = 1.4
 
 class PlatinumKaizoDisplay:
     def __init__(self):

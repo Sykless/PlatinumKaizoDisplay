@@ -2,7 +2,7 @@
 -- Credits for Platinum data structure : https://github.com/yling/yPokeStats
 -- Credits for Platinum Kaizo addresses : https://github.com/anastarawneh/PKLuaScript
 
-VERSION = 1.3
+VERSION = 1.4
 
 function getHexValue(intValue)
     return string.format("%x", intValue)
