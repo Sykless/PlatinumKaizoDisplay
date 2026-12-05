@@ -118,8 +118,9 @@ class InstallationPage(BoxPage):
 
         # Step 3 : Lua script
         y = self.addStepTitle(y + 24, 3, "Attach the Lua script", textWidth)
-        y = self.addText(TEXT_LEFT, y + 6, "In DeSmuME, go to Tools > Lua Scripting > New Lua Script Window, "
-            "then click Browse and select \"PlatinumKaizoDisplay.lua\".", textWidth)
+        y = self.addText(TEXT_LEFT, y + 6, "In DeSmuME, start the game and open up your save file", textWidth)
+        y = self.addText(TEXT_LEFT, y + 6, "Go to Tools > Lua Scripting > New Lua Script Window, then click Browse and\n"
+                "select \"PlatinumKaizoDisplay.lua\".", textWidth)
         top = y + 6
         y = self.addText(TEXT_LEFT, top, "The status at the top right should display \"● LUA SCRIPT RUNNING\".",
             textWidth, color = ACCENT_COLOR)

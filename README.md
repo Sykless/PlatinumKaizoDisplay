@@ -113,8 +113,16 @@ On a more serious note, you might get the message below on first execution, basi
 
 If you don't feel like trusting a random developer on the internet (good call), the source code is fully available if you want to give it a read, or ask your favourite dev friend to review it for you. If you really have no dev friend, you could always ask chichever AI service if my code will break your PC (please don't though, fuck AI)
 
-<img width="650" height="448" alt="image" src="https://github.com/user-attachments/assets/10e026cf-73fb-4588-92d6-66bec199ccb7" />
+Alternatively, you can also download the source code and [run your custom application](#run-your-custom-application) from the section down below
 
+<img width="650" height="448" alt="image" src="https://github.com/user-attachments/assets/10e026cf-73fb-4588-92d6-66bec199ccb7" /> <br />
+<br />
+
+## Run your custom application
+
+If you really don't trust the executable I generated, you can still download the source code and run your own app. This has the added benefit of allowing you to edit the code and add custom features if you feel like it.
+
+To do so, you will need to install Python, and run the file [src/main.py](https://github.com/Sykless/PlatinumKaizoDisplay/blob/master/src/main.py) with Python. You can even create your own executable using PyInstaller, the command to execute is also located at the top of [src/main.py](https://github.com/Sykless/PlatinumKaizoDisplay/blob/master/src/main.py). <br />
 <br />
 
 # Contact
